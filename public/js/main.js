@@ -1,13 +1,66 @@
 document.addEventListener('DOMContentLoaded', () => {
     // -----------------------
-    // Add navigation buttons styling
+    // Mobile Detection & Touch Support
+    // -----------------------
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                     (window.innerWidth <= 768 && window.innerHeight <= 1024);
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isAndroid = /Android/.test(navigator.userAgent);
+
+    // Add mobile class to body for CSS targeting
+    if (isMobile) {
+        document.body.classList.add('mobile-device');
+        if (isIOS) document.body.classList.add('ios-device');
+        if (isAndroid) document.body.classList.add('android-device');
+    }
+
+    // -----------------------
+    // Touch Event Handlers
+    // -----------------------
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchEndX = 0;
+    let touchEndY = 0;
+
+    function handleTouchStart(e) {
+        touchStartX = e.changedTouches[0].screenX;
+        touchStartY = e.changedTouches[0].screenY;
+    }
+
+    function handleTouchEnd(e) {
+        touchEndX = e.changedTouches[0].screenX;
+        touchEndY = e.changedTouches[0].screenY;
+        handleSwipe();
+    }
+
+    function handleSwipe() {
+        const deltaX = touchEndX - touchStartX;
+        const deltaY = touchEndY - touchStartY;
+        const minSwipeDistance = 50;
+
+        // Only handle horizontal swipes for modals
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > minSwipeDistance) {
+            const activeModal = document.querySelector('.modal[style*="display: flex"], .modal[style*="display: block"]');
+            if (activeModal && deltaX > 0) {
+                // Swipe right to close modal
+                activeModal.style.display = 'none';
+            }
+        }
+    }
+
+    // Add touch listeners to document for swipe-to-close modals
+    document.addEventListener('touchstart', handleTouchStart, { passive: true });
+    document.addEventListener('touchend', handleTouchEnd, { passive: true });
+
+    // -----------------------
+    // Add navigation buttons styling with mobile optimizations
     // -----------------------
     const style = document.createElement('style');
     style.textContent = `
         .nav-buttons {
             display: flex;
             gap: 15px;
-        }  
+        }
 
         .btn {
             padding: 10px 20px;
@@ -18,25 +71,150 @@ document.addEventListener('DOMContentLoaded', () => {
             font-size: 14px;
             cursor: pointer;
             display: inline-block;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
         }
-        
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
         .btn-outline {
             border: 1px solid var(--accent);
             color: var(--accent);
         }
-        
-        .btn-outline:hover {
+
+        .btn-outline:hover, .btn-outline:active {
             background-color: var(--accent);
             color: var(--text);
         }
-        
+
         .btn-primary {
             background-color: var(--accent);
             color: var(--text);
         }
-        
-        .btn-primary:hover {
+
+        .btn-primary:hover, .btn-primary:active {
             background-color: var(--accent-light);
+        }
+
+        /* Mobile-specific styles */
+        .mobile-device .btn {
+            font-size: 16px; /* Prevent zoom on iOS */
+            min-width: 44px;
+        }
+
+        .mobile-device .nav-buttons {
+            gap: 10px;
+        }
+
+        /* Modal mobile optimizations */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .mobile-device .modal {
+            padding: 10px;
+            align-items: flex-start;
+            padding-top: 60px;
+        }
+
+        .modal-content {
+            background: var(--secondary, #1a1a1a);
+            border-radius: 8px;
+            padding: 20px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .mobile-device .modal-content {
+            max-height: 80vh;
+            margin-top: 20px;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text);
+            background: none;
+            border: none;
+            padding: 5px;
+            min-width: 44px;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Loading spinner */
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(53, 223, 54, 0.3);
+            border-top: 4px solid var(--accent, #35df36);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Mobile video optimizations */
+        .mobile-device .game-video-container iframe {
+            height: 250px;
+        }
+
+        /* Touch feedback for interactive elements */
+        .game-card, .tech-card, .platform-option {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .game-card:active, .tech-card:active, .platform-option:active {
+            transform: scale(0.98);
+        }
+
+        /* Mobile form optimizations */
+        .mobile-device input, .mobile-device textarea, .mobile-device select {
+            font-size: 16px; /* Prevent zoom on iOS */
+            padding: 12px;
+            border-radius: 4px;
+        }
+
+        /* Mobile scroll optimizations */
+        .mobile-device {
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Prevent text selection on mobile for better UX */
+        .mobile-device .btn, .mobile-device .close-modal {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
         }
     `;
     document.head.appendChild(style);
@@ -264,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadTechnology();
 
     // -----------------------
-    // Sign In Modal functionality
+    // Sign In Modal functionality - Mobile optimized
     // -----------------------
     const signInBtn = document.getElementById('signInBtn');
     const modal = document.getElementById('signInModal');
@@ -275,15 +453,39 @@ document.addEventListener('DOMContentLoaded', () => {
         signInBtn.addEventListener('click', (e) => {
             e.preventDefault();
             modal.style.display = 'flex';
+
+            // Mobile: Prevent body scroll when modal is open
+            if (isMobile) {
+                document.body.style.overflow = 'hidden';
+            }
+
+            // Focus management for accessibility
+            const firstInput = modal.querySelector('input');
+            if (firstInput) {
+                setTimeout(() => firstInput.focus(), 100);
+            }
         });
 
-        closeModal.addEventListener('click', () => {
+        const closeModalFunc = () => {
             modal.style.display = 'none';
-        });
+            if (isMobile) {
+                document.body.style.overflow = '';
+            }
+        };
 
+        closeModal.addEventListener('click', closeModalFunc);
+
+        // Enhanced modal closing for mobile
         window.addEventListener('click', (e) => {
             if (e.target === modal) {
-                modal.style.display = 'none';
+                closeModalFunc();
+            }
+        });
+
+        // ESC key support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') {
+                closeModalFunc();
             }
         });
 
@@ -292,17 +494,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.preventDefault();
                 const email = document.getElementById('email').value;
                 const password = document.getElementById('password').value;
-                
+
                 console.log('Sign in attempt:', { email, password });
-                
+
                 alert('Sign in functionality would connect to your backend. Check the console for details.');
-                modal.style.display = 'none';
+                closeModalFunc();
             });
         }
     }
 
     // -----------------------
-    // Download Modal functionality
+    // Download Modal functionality - Mobile optimized
     // -----------------------
     const downloadBtn = document.getElementById('downloadBtn');
     const downloadModal = document.getElementById('downloadModal');
@@ -314,28 +516,52 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadBtn.addEventListener('click', function(e) {
             e.preventDefault();
             downloadModal.style.display = 'flex';
+
+            // Mobile: Prevent body scroll when modal is open
+            if (isMobile) {
+                document.body.style.overflow = 'hidden';
+            }
+
+            // Focus management for accessibility
+            const firstInteractive = downloadModal.querySelector('.platform-option, .pc-download');
+            if (firstInteractive) {
+                setTimeout(() => firstInteractive.focus(), 100);
+            }
         });
 
+        const closeDownloadModalFunc = () => {
+            downloadModal.style.display = 'none';
+            if (isMobile) {
+                document.body.style.overflow = '';
+            }
+        };
+
         if (closeDownloadModal) {
-            closeDownloadModal.addEventListener('click', function() {
-                downloadModal.style.display = 'none';
-            });
+            closeDownloadModal.addEventListener('click', closeDownloadModalFunc);
         }
 
+        // Enhanced modal closing for mobile
         window.addEventListener('click', function(e) {
             if (e.target === downloadModal) {
-                downloadModal.style.display = 'none';
+                closeDownloadModalFunc();
+            }
+        });
+
+        // ESC key support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && downloadModal.style.display === 'flex') {
+                closeDownloadModalFunc();
             }
         });
 
         if (pcDownloadBtn) {
             pcDownloadBtn.addEventListener('click', function(e) {
                 e.preventDefault();
-                
+
                 if (comingSoonMessage) {
                     comingSoonMessage.style.display = 'block';
                 }
-                
+
                 setTimeout(() => {
                     alert('PC client is coming soon! Sign up for our newsletter to be notified when it launches.');
                 }, 300);
@@ -343,27 +569,45 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         document.querySelectorAll('.platform-option').forEach(option => {
+            // Desktop hover effects
             option.addEventListener('mouseenter', function() {
-                this.style.transform = 'translateY(-5px)';
-                this.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.3)';
+                if (!isMobile) {
+                    this.style.transform = 'translateY(-5px)';
+                    this.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.3)';
+                }
             });
-            
+
             option.addEventListener('mouseleave', function() {
-                this.style.transform = 'translateY(0)';
-                this.style.boxShadow = '0 5px 15px rgba(0, 0, 0, 0.2)';
+                if (!isMobile) {
+                    this.style.transform = 'translateY(0)';
+                    this.style.boxShadow = '0 5px 15px rgba(0, 0, 0, 0.2)';
+                }
+            });
+
+            // Mobile touch feedback
+            option.addEventListener('touchstart', function() {
+                if (isMobile) {
+                    this.style.transform = 'scale(0.98)';
+                }
+            });
+
+            option.addEventListener('touchend', function() {
+                if (isMobile) {
+                    this.style.transform = '';
+                }
             });
         });
     }
 
     // -----------------------
-    // Job Application Form functionality
+    // Job Application Form functionality - Mobile optimized
     // -----------------------
     const jobForm = document.getElementById('jobApplicationForm');
     if (jobForm) {
         const resumeInput = document.getElementById('resume');
         const fileName = document.getElementById('fileName');
         const successMessage = document.getElementById('successMessage');
-        
+
         if (resumeInput && fileName) {
             resumeInput.addEventListener('change', function() {
                 if (this.files.length > 0) {
@@ -373,22 +617,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
-        
+
         jobForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             let isValid = true;
             const requiredFields = jobForm.querySelectorAll('[required]');
-            
+
             requiredFields.forEach(field => {
                 if (!field.value.trim()) {
                     isValid = false;
                     field.style.borderColor = '#ff6b6b';
+                    field.style.boxShadow = '0 0 0 2px rgba(255, 107, 107, 0.2)';
+
+                    // Mobile: Scroll to first invalid field
+                    if (isMobile && !field.classList.contains('error-scrolled')) {
+                        field.classList.add('error-scrolled');
+                        field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
                 } else {
                     field.style.borderColor = '#333';
+                    field.style.boxShadow = '';
+                    field.classList.remove('error-scrolled');
                 }
             });
-            
+
             if (isValid) {
                 console.log('Job application submitted with:', {
                     firstName: document.getElementById('firstName').value,
@@ -400,30 +653,35 @@ document.addEventListener('DOMContentLoaded', () => {
                     portfolio: document.getElementById('portfolio').value,
                     howHeard: document.getElementById('howHeard').value
                 });
-                
+
                 if (successMessage) {
                     successMessage.style.display = 'block';
                     jobForm.reset();
-                    
+
                     if (fileName) {
                         fileName.textContent = 'No file chosen';
                     }
-                    
-                    successMessage.scrollIntoView({ behavior: 'smooth' });
+
+                    // Mobile: Better scroll behavior for success message
+                    if (isMobile) {
+                        successMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else {
+                        successMessage.scrollIntoView({ behavior: 'smooth' });
+                    }
                 }
             }
         });
 
         const urlParams = new URLSearchParams(window.location.search);
         const positionParam = urlParams.get('position');
-        
+
         if (positionParam) {
             const positionSelect = document.getElementById('position');
             if (positionSelect) {
                 const decodedPosition = decodeURIComponent(positionParam.replace(/\+/g, ' '));
-                
+
                 for (let i = 0; i < positionSelect.options.length; i++) {
-                    if (positionSelect.options[i].value === decodedPosition || 
+                    if (positionSelect.options[i].value === decodedPosition ||
                         positionSelect.options[i].text === decodedPosition) {
                         positionSelect.selectedIndex = i;
                         break;
@@ -434,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -----------------------
-    // Animate elements on scroll
+    // Animate elements on scroll - Mobile optimized
     // -----------------------
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
@@ -443,27 +701,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 entry.target.style.transform = 'translateY(0)';
             }
         });
-    }, { threshold: 0.1 });
+    }, {
+        threshold: isMobile ? 0.05 : 0.1, // Lower threshold for mobile to trigger animations earlier
+        rootMargin: isMobile ? '50px' : '0px' // Start animations slightly before elements come into view on mobile
+    });
 
     document.querySelectorAll('.game-card, .tech-card').forEach(card => {
         card.style.opacity = 0;
         card.style.transform = 'translateY(20px)';
-        card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+        card.style.transition = isMobile
+            ? 'opacity 0.4s ease, transform 0.4s ease' // Faster animations on mobile
+            : 'opacity 0.5s ease, transform 0.5s ease';
         observer.observe(card);
     });
 
     // -----------------------
-    // Header scroll effect
+    // Header scroll effect - Mobile optimized
     // -----------------------
     const header = document.querySelector('header');
     if (header) {
+        let ticking = false;
+
         window.addEventListener('scroll', () => {
-            if (window.scrollY > 50) {
-                header.style.backgroundColor = 'rgba(18, 18, 18, 0.95)';
-                header.style.padding = '10px 0';
-            } else {
-                header.style.backgroundColor = 'rgba(18, 18, 18, 0.9)';
-                header.style.padding = '15px 0';
+            if (!ticking) {
+                requestAnimationFrame(() => {
+                    if (window.scrollY > 50) {
+                        header.style.backgroundColor = 'rgba(18, 18, 18, 0.95)';
+                        header.style.padding = isMobile ? '8px 0' : '10px 0';
+                    } else {
+                        header.style.backgroundColor = 'rgba(18, 18, 18, 0.9)';
+                        header.style.padding = isMobile ? '12px 0' : '15px 0';
+                    }
+                    ticking = false;
+                });
+                ticking = true;
             }
         });
     }
