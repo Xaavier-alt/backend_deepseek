@@ -1,0 +1,27 @@
+    <section class="page-head game-head">
+      <div class="wrap">
+        <p class="crumb"><a href="/games"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All games</a></p>
+        <div class="game-hero">
+          <div class="game-hero-copy">
+            <p class="meta-line"><span class="chip">{{gameStatus}}</span><span class="muted">{{gameGenre}}</span></p>
+            <h1>{{gameTitle}}</h1>
+            <p class="lede">{{gameTagline}}</p>
+            <p class="body-copy">{{gameDescription}}</p>
+            <h2 class="mini">Platforms</h2>
+            <ul class="pill-list">{{{platforms}}}</ul>
+            <div class="actions">
+              <a class="btn btn-solid" href="#newsletter" data-newsletter-link>Tell me when it ships</a>
+            </div>
+          </div>
+          <div class="frame">
+            <img src="{{gameImage}}" alt="Key art for {{gameTitle}}" data-fallback="art" width="1200" height="675">
+            <span class="c c-tl"></span><span class="c c-tr"></span><span class="c c-bl"></span><span class="c c-br"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section tight">
+      <div class="wrap narrow">
+        {{{trailer}}}
+      </div>
+    </section>

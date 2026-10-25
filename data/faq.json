@@ -1,0 +1,8 @@
+[
+  { "q": "When can I play your games?", "a": "Our current titles are in development. Join the newsletter and we will email you when there is a release date, a beta or a download." },
+  { "q": "Which platforms will the games be on?", "a": "We are building for PC, Xbox and PlayStation. Console versions will be sold on the Xbox and PlayStation stores. The PC client is not available yet." },
+  { "q": "How do I report a bug or a problem with my account?", "a": "Send us a message with the form below. Tell us what you did, what you expected and what happened instead. A screenshot link helps." },
+  { "q": "I signed up with Google or Discord. Can I add a password too?", "a": "Not yet. You can keep signing in with the same Google or Discord account. If you need a password login, message us and we will help." },
+  { "q": "How do I apply for a job?", "a": "Pick a role on the Jobs page and fill in the application. If your role is not listed, send a general application and tell us what you do best." },
+  { "q": "I am a journalist or creator. Who do I talk to?", "a": "Use the contact form and choose Press or partnerships. We reply by email." }
+]

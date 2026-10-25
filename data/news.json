@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "furiosa-gameplay-reveal",
+    "title": "Furiosa gameplay reveal at GameCon 2026",
+    "date": "2026-09-03",
+    "images": ["/images/gameannouncement2.avif"],
+    "summary": "The first look at gameplay from our upcoming Mad Max saga game."
+  },
+  {
+    "slug": "nvidia-partnership",
+    "title": "Xylex partners with NVIDIA",
+    "date": "2026-08-15",
+    "images": ["/images/nvidia.webp"],
+    "summary": "A new partnership aimed at bringing the latest graphics and AI advances to our games."
+  },
+  {
+    "slug": "xgi-engine-2",
+    "title": "XGI Engine 2.0: next-gen graphics showcase",
+    "date": "2026-02-28",
+    "images": ["/images/graphic.jpg", "/images/graphic2.jpg"],
+    "summary": "Our in-house engine gets a new lighting system and a big step toward photorealism."
+  }
+]

@@ -1,0 +1,56 @@
+  <footer class="site-footer" id="newsletter">
+    <div class="wrap">
+      <div class="footer-signup">
+        <div>
+          <h2>Be first to know when we ship</h2>
+          <p>Release dates, betas and big announcements. No spam, and you can leave any time.</p>
+        </div>
+        <form class="inline-form" id="newsletterForm" novalidate>
+          <label class="sr-only" for="nlEmail">Email address</label>
+          <input id="nlEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="btn btn-solid" type="submit">Join the list</button>
+          <p class="form-note" id="nlNote" role="status"></p>
+        </form>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-about">
+          <p class="footer-name">Xylex Gaming Inc.</p>
+          <p>{{siteAddress}}</p>
+          <p><a href="mailto:{{siteEmail}}">{{siteEmail}}</a></p>
+          <p><a href="tel:{{sitePhoneHref}}">{{sitePhone}}</a></p>
+          <ul class="social" aria-label="Social media">
+            <li><a href="https://x.com/Xylexgaminginc" target="_blank" rel="noopener noreferrer" aria-label="Xylex Gaming on X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
+            <li><a href="https://web.facebook.com/profile.php?id=61579842392872" target="_blank" rel="noopener noreferrer" aria-label="Xylex Gaming on Facebook"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i></a></li>
+            <li><a href="https://www.instagram.com/xylexgaming/" target="_blank" rel="noopener noreferrer" aria-label="Xylex Gaming on Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+            <li><a href="https://youtube.com/xylexgaming" target="_blank" rel="noopener noreferrer" aria-label="Xylex Gaming on YouTube"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a></li>
+            <li><a href="https://discord.gg/xylexgaming" target="_blank" rel="noopener noreferrer" aria-label="Xylex Gaming on Discord"><i class="fa-brands fa-discord" aria-hidden="true"></i></a></li>
+          </ul>
+        </div>
+        <nav aria-label="Play">
+          <h3>Play</h3>
+          <ul>
+            <li><a href="/games">Games</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/docs">Docs</a></li>
+            <li><a href="/support">Support</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Company">
+          <h3>Company</h3>
+          <ul>
+            <li><a href="/company">About</a></li>
+            <li><a href="/jobs">Jobs</a></li>
+            <li><a href="/#technology">Technology</a></li>
+            <li><a href="/support#contact">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+
+      <div class="footer-base">
+        <p>&copy; {{year}} Xylex Gaming Inc. All rights reserved.</p>
+        <p><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
+      </div>
+    </div>
+  </footer>

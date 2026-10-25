@@ -1,0 +1,34 @@
+    <section class="page-head">
+      <div class="wrap">
+        <h1>Support</h1>
+        <p class="lede">Find a quick answer below, or send us a message and we will reply by email.</p>
+      </div>
+    </section>
+
+    <section class="section tight">
+      <div class="wrap split">
+        <div class="section-head sticky"><h2>Common questions</h2></div>
+        <div class="faq" id="faqList"><div class="skeleton-row"></div></div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="contact">
+      <div class="wrap split">
+        <div class="section-head sticky">
+          <h2>Message the team</h2>
+          <p>Or write to <a href="mailto:{{siteEmail}}">{{siteEmail}}</a>.</p>
+        </div>
+        <form class="form" id="contactForm" novalidate>
+          <div class="form-row">
+            <div class="field"><label for="cName">Name <span class="req" aria-hidden="true">*</span></label><input id="cName" name="name" autocomplete="name" required><p class="err" data-err="name"></p></div>
+            <div class="field"><label for="cEmail">Email <span class="req" aria-hidden="true">*</span></label><input id="cEmail" name="email" type="email" autocomplete="email" required><p class="err" data-err="email"></p></div>
+          </div>
+          <div class="field"><label for="cTopic">What is this about? <span class="req" aria-hidden="true">*</span></label>
+            <select id="cTopic" name="topic" required><option value="">Choose one</option><option>Bug report</option><option>Account help</option><option>Press or partnerships</option><option>Something else</option></select><p class="err" data-err="topic"></p></div>
+          <div class="field"><label for="cMessage">Message <span class="req" aria-hidden="true">*</span></label><textarea id="cMessage" name="message" rows="6" required></textarea><p class="err" data-err="message"></p></div>
+          <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <p class="form-status" id="contactStatus" role="status"></p>
+          <button class="btn btn-solid" type="submit">Send message</button>
+        </form>
+      </div>
+    </section>

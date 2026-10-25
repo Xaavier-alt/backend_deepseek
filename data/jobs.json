@@ -1,0 +1,35 @@
+[
+  { "department": "Game development", "icon": "fa-solid fa-gamepad", "roles": [
+    { "slug": "senior-game-programmer", "title": "Senior Game Programmer", "summary": "Lead gameplay systems and performance in C++ or C#." },
+    { "slug": "level-designer", "title": "Level Designer", "summary": "Shape spaces, pacing and encounters players remember." },
+    { "slug": "3d-artist", "title": "3D Artist", "summary": "Build detailed models, textures and environments." },
+    { "slug": "animation-specialist", "title": "Animation Specialist", "summary": "Give characters and creatures believable motion." }
+  ]},
+  { "department": "Technology", "icon": "fa-solid fa-microchip", "roles": [
+    { "slug": "engine-programmer", "title": "Engine Programmer", "summary": "Optimise rendering, memory and the core runtime." },
+    { "slug": "ai-developer", "title": "AI Developer", "summary": "Design behaviour that reacts to the player." },
+    { "slug": "vr-ar-engineer", "title": "VR/AR Engineer", "summary": "Build immersive experiences that run smoothly." },
+    { "slug": "tools-programmer", "title": "Tools Programmer", "summary": "Make the editors and pipelines the team works in." }
+  ]},
+  { "department": "Creative", "icon": "fa-solid fa-pen-nib", "roles": [
+    { "slug": "concept-artist", "title": "Concept Artist", "summary": "Sketch the characters, places and props that set a game's look." },
+    { "slug": "ui-ux-designer", "title": "UI/UX Designer", "summary": "Design menus and HUDs that feel natural to use." },
+    { "slug": "narrative-writer", "title": "Narrative Writer", "summary": "Write lore, dialogue and branching stories." },
+    { "slug": "vfx-sfx-artist", "title": "VFX/SFX Artist", "summary": "Create the effects that sell every hit and explosion." }
+  ]},
+  { "department": "Audio", "icon": "fa-solid fa-headphones", "roles": [
+    { "slug": "sound-designer", "title": "Sound Designer", "summary": "Build the soundscape, from ambience to impact." },
+    { "slug": "composer", "title": "Composer", "summary": "Write music that carries the emotion of a scene." },
+    { "slug": "voice-director", "title": "Voice Director", "summary": "Cast and direct performances for our characters." }
+  ]},
+  { "department": "Production", "icon": "fa-solid fa-list-check", "roles": [
+    { "slug": "project-manager", "title": "Project Manager", "summary": "Keep teams, schedules and scope on track." },
+    { "slug": "producer", "title": "Producer", "summary": "Own delivery of a game from first prototype to launch." },
+    { "slug": "qa-tester", "title": "QA Tester", "summary": "Find the bugs before players do." }
+  ]},
+  { "department": "Marketing and community", "icon": "fa-solid fa-bullhorn", "roles": [
+    { "slug": "community-manager", "title": "Community Manager", "summary": "Be the voice of Xylex in our player community." },
+    { "slug": "social-media-manager", "title": "Social Media Manager", "summary": "Run our channels and tell our story." },
+    { "slug": "marketing-specialist", "title": "Marketing Specialist", "summary": "Plan and run campaigns for new releases." }
+  ]}
+]

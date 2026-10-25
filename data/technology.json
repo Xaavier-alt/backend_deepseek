@@ -1,10 +1,20 @@
 [
-  { "title": "XGI AI Systems", "description": "Next-generation AI that creates dynamic, responsive gameplay experiences.", "icon": "fas fa-brain", "type": "icon" },
-  { "title": "Immersive Reality", "description": "Breakthrough VR and AR technologies that blur the line between virtual and real world.", "icon": "fas fa-vr-cardboard", "type": "icon" },
   {
+    "slug": "ai",
+    "title": "XGI AI Systems",
+    "icon": "fa-solid fa-brain",
+    "description": "Enemies, allies and crowds that react to what you actually do, so no two encounters play out the same way."
+  },
+  {
+    "slug": "immersive",
+    "title": "Immersive Reality",
+    "icon": "fa-solid fa-vr-cardboard",
+    "description": "VR and AR experiments that put the player inside the game world instead of in front of it."
+  },
+  {
+    "slug": "unreal",
     "title": "Unreal Engine",
-    "description": "Unreal game engine powering photorealistic graphics and massive open worlds.",
-    "icon": "/images/unreal_engine_logo.png",
-    "type": "image"
+    "image": "/images/unreal_engine_logo.png",
+    "description": "Photoreal graphics and large open worlds, built on the engine our current games are made with."
   }
 ]

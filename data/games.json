@@ -1,25 +1,35 @@
 [
   {
-    "title": "JOHN WICK (UNRELEASED)",
-    "description": "Live the story of a secret assassin on a relentless crusade through the assassin underworld in this brutally elegant and intense action-packed gameplay.",
+    "slug": "john-wick",
+    "title": "John Wick",
+    "status": "In development",
+    "genre": "Action",
+    "tagline": "One contract. The whole underworld.",
+    "description": "Play a hitman who has left the life and is dragged back into it. Close-quarters gunplay, tight choreography and a criminal underworld that remembers every debt.",
     "image": "/images/JOHNWICKoverlay main.png",
-    "link": "#",
-    "youtube": "https://www.youtube.com/embed/2AUmvWm5ZDQ"
+    "youtube": "https://www.youtube.com/embed/2AUmvWm5ZDQ",
+    "platforms": ["PC", "Xbox", "PlayStation"]
   },
-
   {
-    "title": "FURIOSA: A Mad-Max Saga (coming soon...)",
-    "description": "Embark on a scorching odyssey of vengeance across a savage wasteland in this vehicular combat masterpiece.",
+    "slug": "furiosa-a-mad-max-saga",
+    "title": "Furiosa: A Mad Max Saga",
+    "status": "Coming soon",
+    "genre": "Vehicular combat",
+    "tagline": "Revenge is a long road.",
+    "description": "Cross a ruined wasteland in armed war machines, fight for fuel and water, and chase down the people who took everything from you.",
     "image": "/images/FURIOSAoverlay main.png",
-    "link": "#",
-    "youtube": "https://www.youtube.com/embed/XJMuhwVlca4"
+    "youtube": "https://www.youtube.com/embed/XJMuhwVlca4",
+    "platforms": ["PC", "Xbox", "PlayStation"]
   },
-
   {
-    "title": "THE STAR WARS (coming soon...)",
-    "description": "Experience hyper-realistic journey on a galactic odyssey to become a Jedi and restore balance to the galaxy in this legendary space adventure game with next-gen graphics and physics.",
+    "slug": "the-star-wars",
+    "title": "The Star Wars",
+    "status": "Coming soon",
+    "genre": "Space adventure",
+    "tagline": "Learn the Force. Restore the balance.",
+    "description": "Train as a Jedi across a galaxy built in Unreal Engine, with next-generation lighting and physics behind every duel, chase and starship battle.",
     "image": "/images/STARWARSoverlay unreal.png",
-    "link": "#",
-    "youtube": "https://www.youtube.com/embed/sGbxmsDFVnE"
+    "youtube": "https://www.youtube.com/embed/sGbxmsDFVnE",
+    "platforms": ["PC", "Xbox", "PlayStation"]
   }
 ]

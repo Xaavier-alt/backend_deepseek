@@ -1,0 +1,20 @@
+    <section class="page-head">
+      <div class="wrap">
+        <h1>Admin</h1>
+        <p class="lede" id="adminLede">Applications, messages and newsletter signups.</p>
+      </div>
+    </section>
+    <section class="section tight">
+      <div class="wrap">
+        <div id="adminGate" class="muted">Checking access...</div>
+        <div id="adminApp" hidden>
+          <div class="tabs" role="tablist" aria-label="Admin sections">
+            <button class="tab" role="tab" data-tab="applications" aria-selected="true" type="button">Applications</button>
+            <button class="tab" role="tab" data-tab="messages" aria-selected="false" type="button">Messages</button>
+            <button class="tab" role="tab" data-tab="subscribers" aria-selected="false" type="button">Subscribers</button>
+          </div>
+          <p class="admin-tools"><a class="btn btn-ghost" id="csvLink" href="#">Download CSV</a></p>
+          <div class="table-wrap" id="adminTable"></div>
+        </div>
+      </div>
+    </section>
