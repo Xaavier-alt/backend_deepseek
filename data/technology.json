@@ -1,8 +1,8 @@
 [
   {
     "slug": "ai",
-    "title": "XGI AI Systems",
-    "icon": "fa-solid fa-brain",
+    "title": "AI Systems",
+    "icon": "fa-solid fa-robot",
     "description": "Enemies, allies and crowds that react to what you actually do, so no two encounters play out the same way."
   },
   {
@@ -18,15 +18,10 @@
     "description": "Photorealistic graphics and large open worlds, built on the engine our current games are made with."
   },
   {
-    "slug": "nextgen",
-    "title": "Next-Gen Consoles",
-    "icon": "fa-solid fa-gamepad",
-    "description": "Games that take advantage of the latest console hardware, with high fidelity graphics and fast load times."
-  },
-  {
     "slug": "crossplatform",
     "title": "Cross-Platform Play",
     "icon": "fa-solid fa-network-wired",
     "description": "Play with friends on any platform, whether it's PC, console or mobile."
   }
+  
   ]
