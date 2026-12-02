@@ -16,5 +16,17 @@
     "title": "Unreal Engine",
     "icon": "fa-brands fa-unreal-engine",
     "description": "Photorealistic graphics and large open worlds, built on the engine our current games are made with."
+  },
+  {
+    "slug": "nextgen",
+    "title": "Next-Gen Consoles",
+    "icon": "fa-solid fa-gamepad-modern",
+    "description": "Games that take advantage of the latest console hardware, with high fidelity graphics and fast load times."
+  },
+  {
+    "slug": "crossplatform",
+    "title": "Cross-Platform Play",
+    "icon": "fa-solid fa-network-wired",
+    "description": "Play with friends on any platform, whether it's PC, console or mobile."
   }
-]
+  ]
