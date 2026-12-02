@@ -210,44 +210,103 @@
     } catch { el.innerHTML = '<p class="muted">News could not be loaded. Refresh to try again.</p>'; }
   }
 
-  /* ---------- team ---------- */
-  // data-team-profile: profile cards link to server-rendered individual pages.
-  async function loadTeam() {
-    const el = $('#teamList'); if (!el) return;
-    const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
-    const slug = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    try {
-      const people = await api('/api/team');
-      el.innerHTML = people.map((p) => {
-        const summary = String(p.bio || '').replace(/\s+/g, ' ').trim();
-        const excerpt = summary.length > 230 ? `${summary.slice(0, 227).trimEnd()}…` : summary;
-        const ini = initials(p.name);
-        const photo = p.image
-          ? `<img class="member-photo" src="${esc(imgSrc(p.image))}" alt="Photo of ${esc(p.name)}" width="400" height="500" loading="lazy" data-fallback="member" data-initials="${esc(ini)}">`
-          : `<span class="member-photo member-ph" aria-hidden="true">${esc(ini)}</span>`;
-        const profileUrl = `/team/${esc(p.slug || slug(p.name))}`;
-        const linkedin = safeUrl(p.linkedin);
-        const portfolio = safeUrl(p.portfolio);
-        const links = [
-          linkedin ? `<a class="icon-link" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(p.name)} on LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>` : '',
-          portfolio ? `<a class="link-arrow" href="${esc(portfolio)}" target="_blank" rel="noopener noreferrer">Full portfolio <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>` : '',
-        ].filter(Boolean).join('');
-        return `
+ 
+/* ---------- team ---------- */
+// Team cards link to dedicated server-rendered profile pages.
+async function loadTeam() {
+  const el = $('#teamList');
+  if (!el) return;
+
+  const safeUrl = (u) =>
+    /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+
+  const slug = (name) =>
+    String(name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+  try {
+    const people = await api('/api/team');
+
+    el.innerHTML = people.map((p) => {
+      const summary = String(p.bio || '').replace(/\s+/g, ' ').trim();
+      const excerpt = summary.length > 230
+        ? `${summary.slice(0, 227).trimEnd()}…`
+        : summary;
+
+      const ini = initials(p.name);
+
+      const photo = p.image
+        ? `<img class="member-photo"
+            src="${esc(imgSrc(p.image))}"
+            alt="Photo of ${esc(p.name)}"
+            width="400"
+            height="500"
+            loading="lazy"
+            data-fallback="member"
+            data-initials="${esc(ini)}">`
+        : `<span class="member-photo member-ph" aria-hidden="true">${esc(ini)}</span>`;
+
+      const profileUrl = `/team/${esc(p.slug || slug(p.name))}`;
+
+      const linkedin = safeUrl(p.linkedin);
+      const portfolio = safeUrl(p.portfolio);
+
+      const links = [
+        linkedin
+          ? `<a class="icon-link" href="${esc(linkedin)}"
+              target="_blank" rel="noopener noreferrer"
+              aria-label="${esc(p.name)} on LinkedIn">
+              <i class="fa-brands fa-linkedin-in" aria-hidden="true"></i>
+            </a>`
+          : '',
+        portfolio
+          ? `<a class="link-arrow" href="${esc(portfolio)}"
+              target="_blank" rel="noopener noreferrer">
+              Full portfolio
+              <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>`
+          : ''
+      ].filter(Boolean).join('');
+
+      return `
         <article class="member" data-member>
-          <a class="member-media" href="${profileUrl}" aria-label="View ${esc(p.name)}’s full profile">${photo}</a>
+          <a class="member-media"
+             href="${profileUrl}"
+             aria-label="View ${esc(p.name)}'s full profile">
+            ${photo}
+          </a>
+
           <div class="member-body">
-            <h3><a class="member-name-link" href="${profileUrl}">${esc(p.name)}</a></h3>
+            <h3>
+              <a class="member-name-link" href="${profileUrl}">
+                ${esc(p.name)}
+              </a>
+            </h3>
+
             <p class="role">${esc(p.role)}</p>
+
             <p class="member-summary">${esc(excerpt)}</p>
+
             <div class="member-card-actions">
-              <a class="link-arrow" href="${profileUrl}">View Full Profile <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+              <a class="link-arrow" href="${profileUrl}">
+                See More
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+              </a>
+
               ${links ? `<div class="member-links">${links}</div>` : ''}
             </div>
           </div>
         </article>`;
-      }).join('');
-    } catch { el.innerHTML = '<p class="muted">Team details are unavailable right now.</p>'; }
+    }).join('');
+
+  } catch {
+    el.innerHTML =
+      '<p class="muted">Team details are unavailable right now.</p>';
   }
+}
+
 
 
   async function loadJobs() {
