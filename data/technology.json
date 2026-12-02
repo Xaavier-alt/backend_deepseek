@@ -14,7 +14,7 @@
   {
     "slug": "unreal",
     "title": "Unreal Engine",
-    "image": "/images/unreal_engine_logo.png",
-    "description": "Photoreal graphics and large open worlds, built on the engine our current games are made with."
+    "icon": "fa-brands fa-unreal-engine",
+    "description": "Photorealistic graphics and large open worlds, built on the engine our current games are made with."
   }
 ]

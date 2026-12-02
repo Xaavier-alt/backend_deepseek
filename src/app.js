@@ -1,397 +1,402 @@
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const http = require('http');
-const { Router, HttpError, json, html, text, redirect, raw, parseBody, parseCookies, send, serveStatic, randomToken } = require('./http');
-const sec = require('./security');
-const oauth = require('./oauth');
-const { collect, ValidationError, resumeKind, escapeHtml } = require('./validate');
-const { DuplicateError } = require('./store');
-const makeRenderer = require('./render');
-const makeMailer = require('./mailer');
-
-const PAGES = {
-  '/': { view: 'home', title: 'Xylex Gaming | Games built for players', description: 'Xylex Gaming builds action, adventure and vehicular combat games. See what we are making and join the list for release news.' },
-  '/games': { view: 'games', title: 'Games | Xylex Gaming', description: 'Every game in development at Xylex Gaming, with trailers and platforms.' },
-  '/company': { view: 'company', title: 'Company | Xylex Gaming', description: 'Who we are, what we believe and how to reach Xylex Gaming Inc. in Abuja.' },
-  '/jobs': { view: 'jobs', title: 'Jobs | Xylex Gaming', description: 'Open roles in game development, technology, creative, audio, production and community.' },
-  '/apply': { view: 'apply', title: 'Apply | Xylex Gaming', description: 'Apply for a role at Xylex Gaming.' },
-  '/news': { view: 'news', title: 'News | Xylex Gaming', description: 'Announcements and updates from Xylex Gaming.' },
-  '/support': { view: 'support', title: 'Support | Xylex Gaming', description: 'Answers to common questions, plus a form to reach the Xylex Gaming team.' },
-  '/docs': { view: 'docs', title: 'Docs | Xylex Gaming', description: 'Guides for players and partners.' },
-  '/signin': { view: 'signin', title: 'Sign in | Xylex Gaming', description: 'Sign in or create a Xylex Gaming account.', noindex: true },
-  '/account': { view: 'account', title: 'Your account | Xylex Gaming', description: 'Your Xylex Gaming account.', noindex: true },
-  '/admin': { view: 'admin', title: 'Admin | Xylex Gaming', description: 'Xylex Gaming admin.', noindex: true },
-  '/privacy': { view: 'privacy', title: 'Privacy | Xylex Gaming', description: 'How Xylex Gaming handles your data.' },
-  '/terms': { view: 'terms', title: 'Terms | Xylex Gaming', description: 'Terms of use for the Xylex Gaming website.' },
-};
-// Old URLs from the previous site keep working.
-const LEGACY = {
-  '/index.html': '/', '/company.html': '/company', '/jobs.html': '/jobs', '/careers.html': '/apply', '/news.html': '/news',
-  '/support.html': '/support', '/documentation.html': '/docs', '/login': '/signin', '/profile': '/account', '/technology': '/#technology',
-};
-
-async function createApp(cfg, store) {
-  const router = new Router();
-  const render = makeRenderer(cfg);
-  const mailer = makeMailer(cfg);
-  const sessions = sec.makeSessions(store, cfg);
-  const baseHeaders = sec.securityHeaders(cfg);
-  const providers = oauth.providers(cfg);
-
-  const users = store.col('users', ['email']);
-  const subscribers = store.col('subscribers', ['email']);
-  const messages = store.col('messages');
-  const applications = store.col('applications');
-
-  /* ---------- data files (re-read when edited) ---------- */
-  const dataCache = new Map();
-  const data = (name) => {
-    const file = path.join(cfg.dataDir, `${name}.json`);
-    const mtime = fs.statSync(file).mtimeMs;
-    const hit = dataCache.get(name);
-    if (hit && hit.mtime === mtime) return hit.value;
-    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    dataCache.set(name, { mtime, value });
-    return value;
-  };
-  const roleList = () => data('jobs').flatMap((d) => d.roles.map((r) => ({ ...r, department: d.department })));
+/* Xylex Gaming - site scripts. No frameworks; each feature runs only on pages that have its markup. */
+(() => {
+  'use strict';
 
   /* ---------- helpers ---------- */
-  const publicUser = (u) => u && ({ id: u._id, name: u.name, email: u.email, avatar: u.avatar || '', role: u.role, providers: Object.keys(u.providers || {}), hasPassword: !!u.passwordHash });
-  const isAdminEmail = (email) => cfg.adminEmails.includes(String(email).toLowerCase());
-  const roleFor = (email, verified) => (verified && isAdminEmail(email) ? 'admin' : 'player');
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const imgSrc = (p) => { try { return encodeURI(decodeURI(p)); } catch { return p; } };
+  const fmtDate = (iso) => new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const initials = (n) => String(n || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[\w\-/?=&#.%]*$/.test(n) ? n : '/account');
 
-  async function currentUser(ctx) {
-    if (ctx.userLoaded) return ctx.user;
-    ctx.userLoaded = true;
-    const id = ctx.session.data.userId;
-    ctx.user = id ? await users.findOne({ _id: id }) : null;
-    return ctx.user;
-  }
-  const requireUser = async (ctx) => {
-    const u = await currentUser(ctx);
-    if (!u) throw new HttpError(401, 'Sign in to continue.');
-    return u;
-  };
-  const requireAdmin = async (ctx) => {
-    const u = await requireUser(ctx);
-    if (u.role !== 'admin' || !isAdminEmail(u.email)) throw new HttpError(403, 'You do not have access to this.');
-    return u;
-  };
-  const limit = (ctx, bucket, max, windowMs) => {
-    const r = sec.rateLimit(`${bucket}:${ctx.ip}`, max, windowMs);
-    if (!r.ok) throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(r.retryAfter / 60)} minute(s).`);
-  };
-  async function startSession(ctx, user) {
-    const old = ctx.session.id;
-    ctx.session = { id: null, data: { userId: user._id, csrf: randomToken(24) }, isNew: true, dirty: true, destroyed: false };
-    ctx.user = user; ctx.userLoaded = true;
-    if (old) await sessions.remove(old);
+  let csrf = '';
+  let me = null; // { user, providers }
+  const state = { ready: null };
+
+  async function api(path, { method = 'GET', body, form } = {}) {
+    const headers = { accept: 'application/json' };
+    let payload;
+    if (form) payload = form;
+    else if (body) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
+    if (method !== 'GET') headers['x-csrf-token'] = csrf;
+    const res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin' });
+    let data = {};
+    try { data = await res.json(); } catch { /* non-JSON error */ }
+    if (!res.ok) { const e = new Error(data.error || 'Something went wrong. Try again.'); e.status = res.status; e.fields = data.fields; throw e; }
+    return data;
   }
 
-  /* ---------- API: session / config ---------- */
-  router.get('/api/csrf', async (ctx) => json(200, { csrf: sec.csrfToken(ctx.session) }, { 'cache-control': 'no-store' }));
-  router.get('/api/me', async (ctx) => {
-    const u = await currentUser(ctx);
-    return json(200, { user: publicUser(u) || null, csrf: sec.csrfToken(ctx.session), providers: { google: providers.google.enabled, discord: providers.discord.enabled } }, { 'cache-control': 'no-store' });
-  });
+  function toast(msg, bad = false) {
+    const box = $('#toasts'); if (!box) return;
+    const t = document.createElement('div');
+    t.className = `toast${bad ? ' bad' : ''}`; t.textContent = msg;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), 5000);
+  }
 
-  /* ---------- API: public content ---------- */
-  const pub = (name, transform = (x) => x) => router.get(`/api/${name}`, async () => json(200, transform(data(name)), { 'cache-control': 'public, max-age=60' }));
-  pub('games'); pub('technology'); pub('jobs'); pub('team'); pub('faq');
-  pub('news', (items) => [...items].sort((a, b) => b.date.localeCompare(a.date)));
+  // Broken images fall back to a branded placeholder (CSP forbids inline onerror).
+  document.addEventListener('error', (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLImageElement) || el.dataset.failed) return;
+    el.dataset.failed = '1';
+    if (el.dataset.fallback === 'wordmark') {
+      const span = document.createElement('span'); span.className = 'wordmark'; span.textContent = 'XYLEX GAMING';
+      el.replaceWith(span);
+    } else if (el.dataset.fallback === 'avatar') {
+      const span = document.createElement('span'); span.className = 'avatar'; span.textContent = el.dataset.initials || '?';
+      el.replaceWith(span);
+    } else if (el.dataset.fallback === 'member') {
+      const span = document.createElement('span'); span.className = 'member-photo member-ph'; span.setAttribute('aria-hidden', 'true'); span.textContent = el.dataset.initials || '?';
+      el.replaceWith(span);
+    } else { el.src = '/images/placeholder.svg'; }
+  }, true);
+  // Images that already failed before this script ran (the logo, for example).
+  $$('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) img.dispatchEvent(new Event('error')); });
 
-  /* ---------- API: auth ---------- */
-  router.post('/api/auth/register', async (ctx) => {
-    limit(ctx, 'register', 8, 3600e3);
-    const { fields } = await ctx.body();
-    const v = collect({
-      name: { required: true, max: 80 },
-      email: { required: true, type: 'email', max: 160 },
-      password: { required: true, min: 8, max: 128, message: 'Use at least 8 characters.' },
-    }, fields);
-    if (await users.findOne({ email: v.email })) throw new ValidationError({ email: 'An account with this email already exists. Sign in instead.' });
-    let user;
+  /* ---------- nav ---------- */
+  const toggle = $('.nav-toggle');
+  const nav = $('#site-nav');
+  if (toggle && nav) {
+    const set = (open) => { nav.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); toggle.firstElementChild.className = open ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'; };
+    toggle.addEventListener('click', () => set(!nav.classList.contains('open')));
+    nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  }
+  $$('[data-newsletter-link]').forEach((a) => a.addEventListener('click', (e) => {
+    const target = $('#newsletter'); if (!target) return;
+    e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' });
+    setTimeout(() => $('#nlEmail')?.focus({ preventScroll: true }), 400);
+  }));
+
+  /* ---------- session ---------- */
+  async function loadSession() {
     try {
-      user = await users.insert({ name: v.name, email: v.email, passwordHash: await sec.hashPassword(v.password), emailVerified: false, providers: {}, avatar: '', role: roleFor(v.email, false) });
-    } catch (e) {
-      if (e instanceof DuplicateError) throw new ValidationError({ email: 'An account with this email already exists. Sign in instead.' });
-      throw e;
+      me = await api('/api/me'); csrf = me.csrf;
+      const link = $('#authLink');
+      if (link && me.user) { link.textContent = 'Account'; link.href = '/account'; }
+    } catch { me = { user: null, providers: {} }; }
+    return me;
+  }
+  state.ready = loadSession();
+
+  /* ---------- forms ---------- */
+  function clearErrors(form) {
+    $$('.field.invalid', form).forEach((f) => f.classList.remove('invalid'));
+    $$('[data-err]', form).forEach((p) => { p.textContent = ''; });
+  }
+  function showErrors(form, fields = {}) {
+    for (const [name, msg] of Object.entries(fields)) {
+      const p = $(`[data-err="${name}"]`, form);
+      if (p) { p.textContent = msg; p.closest('.field')?.classList.add('invalid'); }
     }
-    await startSession(ctx, user);
-    return json(201, { user: publicUser(user), csrf: ctx.session.data.csrf });
-  });
-
-  router.post('/api/auth/login', async (ctx) => {
-    limit(ctx, 'login', 15, 600e3);
-    const { fields } = await ctx.body();
-    const email = String(fields.email || '').trim().toLowerCase();
-    const password = String(fields.password || '');
-    const user = email ? await users.findOne({ email }) : null;
-    const ok = await sec.verifyPassword(password, user && user.passwordHash);
-    if (!user || !ok) {
-      const social = user && !user.passwordHash && Object.keys(user.providers || {})[0];
-      throw new HttpError(401, social ? `This account uses ${social[0].toUpperCase() + social.slice(1)} sign-in. Use that button instead.` : 'Email or password is incorrect.');
-    }
-    await startSession(ctx, user);
-    return json(200, { user: publicUser(user), csrf: ctx.session.data.csrf });
-  });
-
-  router.post('/api/auth/logout', async (ctx) => {
-    ctx.session.destroyed = true;
-    return json(200, { ok: true });
-  });
-
-  /* ---------- OAuth (Google, Discord) ---------- */
-  for (const name of ['google', 'discord']) {
-    router.get(`/auth/${name}`, async (ctx) => {
-      if (!providers[name].enabled) return redirect('/signin?error=provider_unavailable');
-      limit(ctx, 'oauth', 30, 600e3);
-      const state = randomToken(18);
-      ctx.session.data.oauthState = state;
-      ctx.session.data.next = safeNext(ctx.query.get('next'));
-      ctx.session.dirty = true;
-      return redirect(oauth.authorizeUrl(cfg, name, state));
+    const first = $('.field.invalid input, .field.invalid select, .field.invalid textarea', form);
+    first?.focus();
+  }
+  function checkRequired(form) {
+    const fields = {};
+    $$('[required]', form).forEach((el) => {
+      if (el.type === 'file' ? !el.files.length : !el.value.trim()) fields[el.name] = el.type === 'file' ? 'Attach your CV to continue.' : 'This field is required.';
+      else if (el.type === 'email' && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(el.value.trim())) fields[el.name] = 'Enter a valid email address.';
     });
+    return fields;
+  }
+  function setStatus(el, msg, ok) {
+    if (!el) return; el.textContent = msg || ''; el.classList.toggle('ok', !!ok); el.classList.toggle('bad', !ok && !!msg);
+  }
 
-    router.get(`/auth/${name}/callback`, async (ctx) => {
-      if (!providers[name].enabled) return redirect('/signin?error=provider_unavailable');
-      const expected = ctx.session.data.oauthState;
-      const next = safeNext(ctx.session.data.next);
-      delete ctx.session.data.oauthState; delete ctx.session.data.next; ctx.session.dirty = true;
-      if (ctx.query.get('error')) return redirect('/signin?error=cancelled');
-      const state = ctx.query.get('state');
-      const code = ctx.query.get('code');
-      if (!expected || !state || state !== expected || !code) return redirect('/signin?error=state');
-      let profile;
-      try { profile = await oauth.exchange(cfg, name, code); } catch (e) { console.error('OAuth error:', e.message); return redirect('/signin?error=failed'); }
-
-      const all = await users.find({}, { limit: 100000 });
-      let user = all.find((u) => u.providers && u.providers[name] === profile.providerId) || null;
-      if (!user && profile.email && profile.emailVerified) {
-        // Only link to an existing account when the provider has verified that email.
-        user = all.find((u) => u.email === profile.email) || null;
-        if (user) {
-          const patch = { providers: { ...(user.providers || {}), [name]: profile.providerId }, avatar: user.avatar || profile.avatar };
-          // Password sign-ups never proved they own the email. If someone registered this address
-          // before its real owner arrived, drop that password so it cannot be used to get in.
-          if (!user.emailVerified) { patch.passwordHash = null; patch.emailVerified = true; }
-          await users.updateOne(user._id, patch);
-          user = { ...user, ...patch };
-        }
-      }
-      if (!user) {
-        if (!profile.email || !profile.emailVerified) return redirect('/signin?error=email');
-        try {
-          user = await users.insert({ name: profile.name, email: profile.email, emailVerified: true, providers: { [name]: profile.providerId }, avatar: profile.avatar, role: roleFor(profile.email, true) });
-        } catch (e) { if (e instanceof DuplicateError) return redirect('/signin?error=failed'); throw e; }
-      }
-      if (profile.emailVerified && profile.email === user.email && user.role !== 'admin' && isAdminEmail(user.email)) {
-        await users.updateOne(user._id, { role: 'admin' });
-        user = { ...user, role: 'admin' };
-      }
-      await startSession(ctx, user);
-      return redirect(next);
+  async function handleForm(form, { url, multipart = false, statusEl, button, onSuccess }) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors(form); setStatus(statusEl, '');
+      const local = checkRequired(form);
+      if (Object.keys(local).length) { showErrors(form, local); setStatus(statusEl, 'Check the highlighted fields.', false); return; }
+      const btn = button || $('button[type=submit]', form);
+      const label = btn.textContent; btn.disabled = true; btn.textContent = 'Sending...';
+      try {
+        await state.ready;
+        const data = multipart ? await api(url, { method: 'POST', form: new FormData(form) }) : await api(url, { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+        await onSuccess(data);
+      } catch (err) {
+        if (err.fields) showErrors(form, err.fields);
+        setStatus(statusEl, err.message, false);
+      } finally { btn.disabled = false; btn.textContent = label; }
     });
   }
 
-  /* ---------- API: account ---------- */
-  router.post('/api/account/profile', async (ctx) => {
-    const u = await requireUser(ctx);
-    const { fields } = await ctx.body();
-    const v = collect({ name: { required: true, max: 80 } }, fields);
-    await users.updateOne(u._id, { name: v.name });
-    return json(200, { user: publicUser({ ...u, name: v.name }) });
-  });
-
-  /* ---------- API: newsletter, contact ---------- */
-  router.post('/api/newsletter', async (ctx) => {
-    limit(ctx, 'newsletter', 10, 3600e3);
-    const { fields } = await ctx.body();
-    if (fields.website) return json(200, { message: 'You are on the list.' }); // honeypot
-    const v = collect({ email: { required: true, type: 'email', max: 160 } }, fields);
-    try { await subscribers.insert({ email: v.email, source: String(fields.source || 'site').slice(0, 40) }); } catch (e) { if (!(e instanceof DuplicateError)) throw e; }
-    return json(200, { message: 'You are on the list. We will email you when there is news.' });
-  });
-
-  router.post('/api/contact', async (ctx) => {
-    limit(ctx, 'contact', 6, 3600e3);
-    const { fields } = await ctx.body();
-    if (fields.website) return json(200, { message: 'Message sent.' });
-    const v = collect({
-      name: { required: true, max: 80 },
-      email: { required: true, type: 'email', max: 160 },
-      topic: { required: true, oneOf: ['Bug report', 'Account help', 'Press or partnerships', 'Something else'] },
-      message: { required: true, min: 10, max: 4000 },
-    }, fields);
-    const doc = await messages.insert({ ...v, status: 'new' });
-    mailer.notify(`New message: ${v.topic}`, [`From: ${v.name} <${v.email}>`, `Topic: ${v.topic}`, '', v.message, '', `ID: ${doc._id}`]);
-    return json(201, { message: 'Message sent. We will reply by email.' });
-  });
-
-  /* ---------- API: job applications ---------- */
-  const MAX_RESUME = 5 * 1024 * 1024;
-  router.post('/api/applications', async (ctx) => {
-    limit(ctx, 'apply', 5, 3600e3);
-    const { fields, files } = await ctx.body({ limit: MAX_RESUME + 256 * 1024 });
-    if (fields.website) return json(200, { message: 'Application received.' });
-    const positions = [...roleList().map((r) => r.slug), 'general'];
-    const v = collect({
-      firstName: { required: true, max: 60 },
-      lastName: { required: true, max: 60 },
-      email: { required: true, type: 'email', max: 160 },
-      phone: { max: 40 },
-      position: { required: true, oneOf: positions, message: 'Pick a role.' },
-      experience: { required: true, oneOf: ['0-1', '1-3', '3-5', '5+'] },
-      coverLetter: { required: true, min: 30, max: 5000, message: 'Tell us a little more (at least 30 characters).' },
-      portfolio: { type: 'url', max: 300 },
-      howHeard: { max: 60 },
-    }, fields);
-    const file = files.find((f) => f.field === 'resume');
-    if (!file || !file.data.length) throw new ValidationError({ resume: 'Attach your CV as a PDF, DOC or DOCX file.' });
-    if (file.data.length > MAX_RESUME) throw new ValidationError({ resume: 'This file is over 5 MB. Upload a smaller one.' });
-    const kind = resumeKind(file.data);
-    if (!kind) throw new ValidationError({ resume: 'We could not read this file. Upload a PDF, DOC or DOCX.' });
-
-    const role = roleList().find((r) => r.slug === v.position);
-    const safeName = `${v.firstName}-${v.lastName}-CV.${kind.ext}`.replace(/[^\w.\-]+/g, '_');
-    const resumeId = await store.putFile(file.data, { mime: kind.mime, filename: safeName });
-    const user = await currentUser(ctx);
-    const doc = await applications.insert({ ...v, positionTitle: role ? role.title : 'General application', resumeId, resumeName: safeName, userId: user ? user._id : null, status: 'new' });
-    mailer.notify(`New application: ${doc.positionTitle}`, [
-      `${v.firstName} ${v.lastName} <${v.email}>`, `Phone: ${v.phone || '-'}`, `Role: ${doc.positionTitle}`, `Experience: ${v.experience}`,
-      `Portfolio: ${v.portfolio || '-'}`, `Heard about us: ${v.howHeard || '-'}`, '', v.coverLetter, '', `ID: ${doc._id}`,
-    ], [{ filename: safeName, data: file.data }]);
-    return json(201, { message: 'Application received. If your profile fits an opening, we will email you.' });
-  });
-
-  /* ---------- API: admin ---------- */
-  const csvCell = (val) => {
-    let s = String(val ?? '');
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const toCsv = (rows, cols) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n');
-  const adminList = (name, col, cols) => {
-    router.get(`/api/admin/${name}`, async (ctx) => {
-      await requireAdmin(ctx);
-      const rows = await col.find({}, { sort: { createdAt: -1 }, limit: 1000 });
-      if (ctx.query.get('format') === 'csv') {
-        return text(toCsv(rows, cols), 200, 'text/csv; charset=utf-8', { 'content-disposition': `attachment; filename="${name}.csv"`, 'cache-control': 'no-store' });
-      }
-      return json(200, { rows: rows.map(({ passwordHash, ...r }) => r) }, { 'cache-control': 'no-store' });
-    });
-  };
-  adminList('applications', applications, ['createdAt', 'firstName', 'lastName', 'email', 'phone', 'positionTitle', 'experience', 'portfolio', 'howHeard', 'coverLetter']);
-  adminList('subscribers', subscribers, ['createdAt', 'email', 'source']);
-  adminList('messages', messages, ['createdAt', 'name', 'email', 'topic', 'message']);
-  router.get('/api/admin/applications/:id/resume', async (ctx) => {
-    await requireAdmin(ctx);
-    const app = await applications.findOne({ _id: ctx.params.id });
-    const file = app && (await store.getFile(app.resumeId));
-    if (!file) throw new HttpError(404, 'Resume not found.');
-    return raw(200, file.data, { 'content-type': file.meta.mime, 'content-disposition': `attachment; filename="${file.meta.filename}"`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
-  });
-
-  /* ---------- Pages ---------- */
-  const pageResponse = (def, vars = {}) => html(render(def.view, { title: def.title, description: def.description, canonical: cfg.baseUrl + (vars.path || '/'), robots: def.noindex ? 'noindex, nofollow' : 'index, follow', ...cfg.site && { siteEmail: cfg.site.email, sitePhone: cfg.site.phone, sitePhoneHref: cfg.site.phoneHref, siteAddress: cfg.site.address, year: new Date().getFullYear() }, ...vars }));
-  for (const [p, def] of Object.entries(PAGES)) {
-    router.get(p, async (ctx) => {
-      if (p === '/apply') {
-        const slug = ctx.query.get('position');
-        return pageResponse(def, { path: p, preselect: roleList().some((r) => r.slug === slug) ? slug : '' });
-      }
-      return pageResponse(def, { path: p });
+  /* ---------- newsletter ---------- */
+  const nl = $('#newsletterForm');
+  if (nl) {
+    const note = $('#nlNote');
+    nl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('#nlEmail').value.trim();
+      note.className = 'form-note';
+      if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) { note.textContent = 'Enter a valid email address.'; note.classList.add('bad'); return; }
+      const btn = $('button', nl); btn.disabled = true;
+      try {
+        await state.ready;
+        const r = await api('/api/newsletter', { method: 'POST', body: { email, website: nl.website.value, source: document.body.dataset.page } });
+        note.textContent = r.message; note.classList.add('ok'); nl.reset();
+      } catch (err) { note.textContent = err.message; note.classList.add('bad'); } finally { btn.disabled = false; }
     });
   }
-  for (const [from, to] of Object.entries(LEGACY)) router.get(from, async () => redirect(to, 301));
 
-  router.get('/games/:slug', async (ctx) => {
-    const g = data('games').find((x) => x.slug === ctx.params.slug);
-    if (!g) return notFound(ctx);
-    const embed = /^https:\/\/www\.youtube\.com\/embed\/[\w-]{6,20}$/.test(g.youtube || '') ? g.youtube.replace('www.youtube.com', 'www.youtube-nocookie.com') : '';
-    const trailer = embed
-      ? `<div class="trailer"><iframe src="${escapeHtml(embed)}" title="${escapeHtml(g.title)} trailer" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
-      : '';
-    const plats = (g.platforms || []).map((p) => `<li>${escapeHtml(p)}</li>`).join('');
-    return pageResponse({ view: 'game', title: `${g.title} | Xylex Gaming`, description: g.description }, {
-      path: `/games/${g.slug}`, gameTitle: g.title, gameStatus: g.status, gameGenre: g.genre, gameTagline: g.tagline,
-      gameDescription: g.description, gameImage: encodeURI(g.image), trailer, platforms: plats,
-      ogImage: cfg.baseUrl + encodeURI(g.image),
+  /* ---------- games / trailer ---------- */
+  const trailerDialog = $('#trailerDialog');
+  const trailerBox = $('#trailerBox');
+  function openTrailer(url, title) {
+    if (!trailerDialog || !/^https:\/\/www\.youtube\.com\/embed\/[\w-]{6,20}$/.test(url)) return;
+    const src = url.replace('www.youtube.com', 'www.youtube-nocookie.com') + '?autoplay=1&rel=0';
+    trailerBox.innerHTML = `<iframe src="${esc(src)}" title="${esc(title)} trailer" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    trailerDialog.showModal();
+  }
+  if (trailerDialog) {
+    const close = () => { trailerDialog.close(); };
+    trailerDialog.addEventListener('close', () => { trailerBox.innerHTML = ''; });
+    trailerDialog.addEventListener('click', (e) => { if (e.target === trailerDialog || e.target.closest('[data-close]')) close(); });
+  }
+  const frameHtml = (g, extra = '') => `<span class="frame"><img src="${esc(imgSrc(g.image))}" alt="Key art for ${esc(g.title)}" width="1200" height="675" loading="lazy">${extra}<span class="c c-tl"></span><span class="c c-tr"></span><span class="c c-bl"></span><span class="c c-br"></span></span>`;
+
+  async function loadGames() {
+    const list = $('#gameList'); const spot = $('#spotlight');
+    if (!list && !spot) return;
+    let games;
+    try { games = await api('/api/games'); } catch { if (list) list.innerHTML = '<p class="muted">We could not load the games right now. Refresh to try again.</p>'; return; }
+    if (spot && games[0]) {
+      const g = games[0];
+      spot.innerHTML = `<a class="spotlight" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)}, ${esc(g.status)}">${frameHtml(g).replace('loading="lazy"', 'fetchpriority="high"')}<span class="spotlight-cap"><strong>${esc(g.title)}</strong><span class="chip">${esc(g.status)}</span></span></a>`;
+    }
+    if (list) {
+      const limit = Number(list.dataset.limit) || games.length;
+      list.innerHTML = games.slice(0, limit).map((g) => `
+        <article class="game-row">
+          <a class="game-art" href="/games/${esc(g.slug)}" tabindex="-1" aria-hidden="true">${frameHtml(g)}</a>
+          <div class="game-info">
+            <span class="chip">${esc(g.status)}</span>
+            <h3><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></h3>
+            <p class="tagline">${esc(g.tagline)}</p>
+            <p>${esc(g.description)}</p>
+            <div class="game-actions">
+              <button class="btn btn-solid" type="button" data-trailer="${esc(g.youtube)}" data-title="${esc(g.title)}"><i class="fa-solid fa-play" aria-hidden="true"></i> Watch trailer</button>
+              <a class="btn btn-ghost" href="/games/${esc(g.slug)}">Details</a>
+            </div>
+            <p class="platforms">${esc((g.platforms || []).join(', '))}</p>
+          </div>
+        </article>`).join('');
+      list.addEventListener('click', (e) => { const b = e.target.closest('[data-trailer]'); if (b) openTrailer(b.dataset.trailer, b.dataset.title); });
+    }
+  }
+
+  async function loadTech() {
+    const el = $('#techList'); if (!el) return;
+    try {
+      const items = await api('/api/technology');
+      el.innerHTML = items.map((t) => `<li><span class="tech-icon">${t.image ? `<img src="${esc(imgSrc(t.image))}" alt="" width="32" height="32" loading="lazy">` : `<i class="${esc(t.icon)}" aria-hidden="true"></i>`}</span><div><h3>${esc(t.title)}</h3><p>${esc(t.description)}</p></div></li>`).join('');
+    } catch { el.innerHTML = '<li class="muted">Technology details are unavailable right now.</li>'; }
+  }
+
+  async function loadNews() {
+    const el = $('#newsList'); if (!el) return;
+    try {
+      let items = await api('/api/news');
+      if (el.dataset.limit) items = items.slice(0, Number(el.dataset.limit));
+      el.innerHTML = items.map((n) => `
+        <article class="news-item">
+          <div class="news-media">${n.images.map((s) => `<img src="${esc(imgSrc(s))}" alt="" loading="lazy" width="800" height="450">`).join('')}</div>
+          <div class="news-body"><time datetime="${esc(n.date)}">${esc(fmtDate(n.date))}</time><h3>${esc(n.title)}</h3><p>${esc(n.summary)}</p></div>
+        </article>`).join('');
+    } catch { el.innerHTML = '<p class="muted">News could not be loaded. Refresh to try again.</p>'; }
+  }
+
+  /* ---------- team ---------- */
+  async function loadTeam() {
+    const el = $('#teamList'); if (!el) return;
+    const LONG = 300; // bios longer than this get a "See more" toggle
+    const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
+    try {
+      const people = await api('/api/team');
+      el.innerHTML = people.map((p, i) => {
+        const paras = String(p.bio || '').split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+        const long = paras.join(' ').length > LONG;
+        const ini = initials(p.name);
+        const photo = p.image
+          ? `<img class="member-photo" src="${esc(imgSrc(p.image))}" alt="Photo of ${esc(p.name)}" width="400" height="500" loading="lazy" data-fallback="member" data-initials="${esc(ini)}">`
+          : `<span class="member-photo member-ph" aria-hidden="true">${esc(ini)}</span>`;
+        const linkedin = safeUrl(p.linkedin);
+        const portfolio = safeUrl(p.portfolio);
+        const links = [
+          linkedin ? `<a class="icon-link" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(p.name)} on LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>` : '',
+          portfolio ? `<a class="link-arrow" href="${esc(portfolio)}" target="_blank" rel="noopener noreferrer">Full portfolio<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>` : '',
+        ].join('');
+        const first = `<p class="bio-lead${long ? ' clamp' : ''}">${esc(paras[0] || '')}</p>`;
+        const rest = paras.slice(1).map((t) => `<p>${esc(t)}</p>`).join('');
+        return `
+        <article class="member" data-member>
+          <div class="member-media">${photo}</div>
+          <div class="member-body">
+            <h3>${esc(p.name)}</h3>
+            <p class="role">${esc(p.role)}</p>
+            <div class="member-bio" id="bio-${i}">${first}${rest ? `<div class="bio-rest" hidden>${rest}</div>` : ''}</div>
+            ${long ? `<button class="more" type="button" aria-expanded="false" aria-controls="bio-${i}">See more</button>` : ''}
+            ${links ? `<div class="member-links">${links}</div>` : ''}
+          </div>
+        </article>`;
+      }).join('');
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('.more'); if (!b) return;
+        const card = b.closest('[data-member]');
+        const open = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(open));
+        b.textContent = open ? 'See less' : 'See more';
+        $('.bio-lead', card)?.classList.toggle('clamp', !open);
+        const rest = $('.bio-rest', card); if (rest) rest.hidden = !open;
+      });
+    } catch { el.innerHTML = '<p class="muted">Team details are unavailable right now.</p>'; }
+  }
+
+  async function loadJobs() {
+    const el = $('#jobList'); if (!el) return;
+    try {
+      const depts = await api('/api/jobs');
+      el.innerHTML = depts.map((d, i) => `
+        <details class="dept"${i === 0 ? ' open' : ''}>
+          <summary><i class="${esc(d.icon)} dept-icon" aria-hidden="true"></i>${esc(d.department)}<span class="count">${d.roles.length} ${d.roles.length === 1 ? 'role' : 'roles'}</span><i class="fa-solid fa-chevron-down caret" aria-hidden="true"></i></summary>
+          <ul class="roles">${d.roles.map((r) => `<li><a href="/apply?position=${esc(r.slug)}"><span><strong>${esc(r.title)}</strong><span>${esc(r.summary)}</span></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></li>`).join('')}</ul>
+        </details>`).join('');
+    } catch { el.innerHTML = '<p class="muted">Roles could not be loaded. Email us at xylexgaminginc@gmail.com.</p>'; }
+  }
+
+  async function loadFaq() {
+    const el = $('#faqList'); if (!el) return;
+    try {
+      const items = await api('/api/faq');
+      el.innerHTML = items.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('');
+    } catch { el.innerHTML = '<p class="muted">Questions could not be loaded. Use the form below.</p>'; }
+  }
+
+  /* ---------- apply ---------- */
+  const applyForm = $('#applyForm');
+  if (applyForm) {
+    (async () => {
+      const sel = $('#position');
+      try {
+        const depts = await api('/api/jobs');
+        sel.innerHTML = '<option value="">Choose a role</option>' + depts.map((d) => `<optgroup label="${esc(d.department)}">${d.roles.map((r) => `<option value="${esc(r.slug)}">${esc(r.title)}</option>`).join('')}</optgroup>`).join('') + '<option value="general">General application</option>';
+        sel.value = applyForm.dataset.preselect || '';
+      } catch { sel.innerHTML = '<option value="general">General application</option>'; }
+      await state.ready;
+      if (me?.user) { const [first, ...rest] = me.user.name.split(' '); if (!$('#firstName').value) $('#firstName').value = first || ''; if (!$('#lastName').value) $('#lastName').value = rest.join(' '); if (!$('#email').value) $('#email').value = me.user.email; }
+    })();
+    handleForm(applyForm, {
+      url: '/api/applications', multipart: true, statusEl: $('#applyStatus'),
+      onSuccess: (r) => { applyForm.reset(); setStatus($('#applyStatus'), r.message, true); toast('Application sent.'); $('#applyStatus').scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     });
-  });
+  }
 
-  router.get('/robots.txt', async () => text(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /account\nSitemap: ${cfg.baseUrl}/sitemap.xml\n`));
-  router.get('/sitemap.xml', async () => {
-    const urls = [...Object.entries(PAGES).filter(([, d]) => !d.noindex).map(([p]) => p), ...data('games').map((g) => `/games/${g.slug}`)];
-    return text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${cfg.baseUrl}${u === '/' ? '' : u}</loc></url>`).join('\n')}\n</urlset>\n`, 200, 'application/xml; charset=utf-8');
-  });
-  router.get('/healthz', async () => json(200, { ok: true, storage: store.kind }));
+  /* ---------- support ---------- */
+  const contactForm = $('#contactForm');
+  if (contactForm) handleForm(contactForm, { url: '/api/contact', statusEl: $('#contactStatus'), onSuccess: (r) => { contactForm.reset(); setStatus($('#contactStatus'), r.message, true); toast('Message sent.'); } });
 
-  const notFound = (ctx) => (ctx.isApi
-    ? json(404, { error: 'Not found.' })
-    : html(render('404', { title: 'Page not found | Xylex Gaming', description: 'This page does not exist.', canonical: cfg.baseUrl, robots: 'noindex', year: new Date().getFullYear(), siteEmail: cfg.site.email, sitePhone: cfg.site.phone, sitePhoneHref: cfg.site.phoneHref, siteAddress: cfg.site.address }), 404));
-
-  /* ---------- request pipeline ---------- */
-  async function handle(req, res) {
-    const started = Date.now();
-    let outcome;
-    const url = new URL(req.url, 'http://x');
-    const pathname = url.pathname.replace(/\/{2,}/g, '/');
-    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    const ip = (cfg.trustProxy && xff) || req.socket.remoteAddress || 'unknown';
-    const ctx = {
-      req, ip, query: url.searchParams, params: {}, session: null, isApi: pathname.startsWith('/api/'),
-      body: (opts) => parseBody(req, opts),
+  /* ---------- sign in / create account ---------- */
+  const panelIn = $('#panelIn');
+  if (panelIn) {
+    const panelUp = $('#panelUp'); const tabIn = $('#tabIn'); const tabUp = $('#tabUp'); const banner = $('#authBanner');
+    const params = new URLSearchParams(location.search);
+    const next = safeNext(params.get('next'));
+    const show = (up) => {
+      panelIn.hidden = up; panelUp.hidden = !up;
+      tabIn.setAttribute('aria-selected', String(!up)); tabUp.setAttribute('aria-selected', String(up));
     };
-    try {
-      if (!['GET', 'HEAD', 'POST'].includes(req.method)) throw new HttpError(405, 'Method not allowed.');
+    tabIn.addEventListener('click', () => show(false));
+    tabUp.addEventListener('click', () => show(true));
+    if (params.get('mode') === 'signup') show(true);
+    const messages = {
+      provider_unavailable: 'That sign-in option is not available yet. Use email instead.',
+      cancelled: 'Sign-in was cancelled. You can try again.',
+      state: 'That sign-in link expired. Start again.',
+      failed: 'We could not finish signing you in. Try again, or use email.',
+      email: 'That account did not share a verified email address, so we could not sign you in.',
+    };
+    if (params.get('error')) { banner.textContent = messages[params.get('error')] || 'Sign-in failed. Try again.'; banner.className = 'form-status bad'; }
 
-      if (req.method !== 'POST') {
-        const file = serveStatic(cfg.publicDir, pathname, req, cfg.isProd);
-        if (file) { await send(req, res, { ...file, headers: { ...baseHeaders, ...file.headers } }); return; }
+    state.ready.then(() => {
+      if (me.user) { location.replace(next); return; }
+      const wrap = $('#providers');
+      for (const [name, on] of Object.entries(me.providers || {})) {
+        const b = $(`#${name}Btn`);
+        if (on && b) { b.hidden = false; b.href = `/auth/${name}?next=${encodeURIComponent(next)}`; wrap.hidden = false; }
       }
-
-      const m = router.match(req.method, pathname);
-      if (!m.handler) {
-        outcome = m.pathMatched ? json(405, { error: 'Method not allowed.' }) : notFound(ctx);
-      } else {
-        ctx.params = m.params;
-        const needsSession = ctx.isApi || pathname.startsWith('/auth/');
-        if (needsSession) ctx.session = await sessions.load(parseCookies(req.headers.cookie));
-        else ctx.session = { id: null, data: {}, isNew: true, dirty: false, destroyed: false };
-
-        if (req.method === 'POST') {
-          const origin = req.headers.origin;
-          if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked.');
-          if (!sec.csrfOk(ctx.session, req.headers['x-csrf-token'])) throw new HttpError(403, 'Your session expired. Refresh the page and try again.');
-        }
-        if (ctx.isApi) {
-          const g = sec.rateLimit(`api:${ip}`, 300, 60e3);
-          if (!g.ok) throw new HttpError(429, 'Too many requests. Slow down and try again shortly.');
-        }
-        outcome = await m.handler(ctx);
-        if (needsSession) {
-          const cookie = await sessions.commit(ctx.session);
-          if (cookie) outcome.headers = { ...outcome.headers, 'set-cookie': cookie };
-        }
-      }
-    } catch (err) {
-      if (err instanceof ValidationError) outcome = json(422, { error: err.message, fields: err.fields });
-      else if (err instanceof HttpError) outcome = ctx.isApi || req.method === 'POST' ? json(err.status, { error: err.message }) : text(err.message, err.status);
-      else { console.error(`[${new Date().toISOString()}] ${req.method} ${pathname}`, err); outcome = ctx.isApi ? json(500, { error: 'Something went wrong on our side. Try again in a moment.' }) : text('Something went wrong.', 500); }
-    }
-    outcome.headers = { ...baseHeaders, ...outcome.headers };
-    if (!outcome.headers['cache-control']) outcome.headers['cache-control'] = 'no-cache';
-    await send(req, res, outcome);
-    if (!cfg.isProd) console.log(`${req.method} ${pathname} ${outcome.status} ${Date.now() - started}ms`);
+    });
+    const done = (r) => { csrf = r.csrf; location.assign(next); };
+    handleForm(panelIn, { url: '/api/auth/login', statusEl: $('[data-status]', panelIn), onSuccess: done });
+    handleForm(panelUp, { url: '/api/auth/register', statusEl: $('[data-status]', panelUp), onSuccess: done });
   }
 
-  return http.createServer((req, res) => {
-    handle(req, res).catch((e) => { console.error('Unhandled', e); if (!res.headersSent) { res.writeHead(500); } res.end(); });
-  });
-}
+  /* ---------- account ---------- */
+  const accountView = $('#accountView');
+  if (accountView) {
+    state.ready.then(() => {
+      const u = me.user;
+      if (!u) { location.replace('/signin?next=/account'); return; }
+      const avatar = u.avatar ? `<img class="avatar" src="${esc(u.avatar)}" alt="" width="72" height="72" referrerpolicy="no-referrer" data-fallback="avatar" data-initials="${esc(initials(u.name))}">` : `<span class="avatar">${esc(initials(u.name))}</span>`;
+      accountView.innerHTML = `
+        <div class="account-head">${avatar}<div><h2>${esc(u.name)}</h2><p class="muted flush">${esc(u.email)}</p></div></div>
+        <form class="panel form" id="profileForm" novalidate>
+          <h3>Display name</h3>
+          <div class="field"><label class="sr-only" for="pName">Display name</label><input id="pName" name="name" value="${esc(u.name)}" autocomplete="name" required><p class="err" data-err="name"></p></div>
+          <p class="form-status" id="profileStatus" role="status"></p>
+          <div><button class="btn btn-solid" type="submit">Save name</button></div>
+        </form>
+        <div class="panel">
+          <h3>Sign-in methods</h3>
+          <p class="muted flush">${[u.hasPassword ? 'Email and password' : '', ...u.providers.map((p) => p[0].toUpperCase() + p.slice(1))].filter(Boolean).map(esc).join(', ') || 'Email'}</p>
+        </div>
+        <div class="actions flush">
+          ${u.role === 'admin' ? '<a class="btn btn-ghost" href="/admin">Open admin</a>' : ''}
+          <button class="btn btn-ghost" id="signOut" type="button">Sign out</button>
+        </div>`;
+      handleForm($('#profileForm'), { url: '/api/account/profile', statusEl: $('#profileStatus'), onSuccess: () => setStatus($('#profileStatus'), 'Saved.', true) });
+      $('#signOut').addEventListener('click', async () => { try { await api('/api/auth/logout', { method: 'POST' }); } finally { location.assign('/'); } });
+    });
+  }
 
-module.exports = { createApp };
+  /* ---------- admin ---------- */
+  const adminApp = $('#adminApp');
+  if (adminApp) {
+    const gate = $('#adminGate'); const table = $('#adminTable'); const csv = $('#csvLink');
+    const cols = {
+      applications: [['createdAt', 'Received'], ['name', 'Name'], ['email', 'Email'], ['positionTitle', 'Role'], ['experience', 'Experience'], ['portfolio', 'Portfolio'], ['coverLetter', 'Cover letter'], ['resume', 'CV']],
+      messages: [['createdAt', 'Received'], ['name', 'Name'], ['email', 'Email'], ['topic', 'Topic'], ['message', 'Message']],
+      subscribers: [['createdAt', 'Joined'], ['email', 'Email'], ['source', 'Source']],
+    };
+    const cell = (tab, key, r) => {
+      if (key === 'createdAt') return esc(new Date(r.createdAt).toLocaleString('en-GB'));
+      if (key === 'name') return esc(r.name || `${r.firstName} ${r.lastName}`);
+      if (key === 'resume') return `<a href="/api/admin/applications/${esc(r._id)}/resume">Download</a>`;
+      if (key === 'portfolio') return r.portfolio ? `<a href="${esc(r.portfolio)}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
+      if (key === 'coverLetter' || key === 'message') return `<div class="clip">${esc(r[key])}</div>`;
+      return esc(r[key] ?? '');
+    };
+    async function loadTab(tab) {
+      $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      csv.href = `/api/admin/${tab}?format=csv`;
+      table.innerHTML = '<p class="muted pad">Loading...</p>';
+      try {
+        const { rows } = await api(`/api/admin/${tab}`);
+        table.innerHTML = rows.length ? `<table><thead><tr>${cols[tab].map(([, h]) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols[tab].map(([k]) => `<td>${cell(tab, k, r)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nothing here yet.</p>';
+      } catch (e) { table.innerHTML = `<p class="muted pad">${esc(e.message)}</p>`; }
+    }
+    state.ready.then(() => {
+      if (!me.user) { gate.innerHTML = 'Sign in with an admin account to continue. <a href="/signin?next=/admin">Sign in</a>'; return; }
+      if (me.user.role !== 'admin') { gate.textContent = 'This account does not have admin access.'; return; }
+      gate.hidden = true; adminApp.hidden = false;
+      $$('[data-tab]').forEach((b) => b.addEventListener('click', () => loadTab(b.dataset.tab)));
+      loadTab('applications');
+    });
+  }
+
+  /* ---------- go ---------- */
+  loadGames(); loadTech(); loadNews(); loadTeam(); loadJobs(); loadFaq();
+})();

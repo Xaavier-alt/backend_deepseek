@@ -199,7 +199,37 @@ h2.mini { font-family: var(--body); font-size: .95rem; font-weight: 600; color: 
 .beliefs > div:last-child { border-bottom: 1px solid var(--line); }
 .beliefs dt { font-family: var(--display); font-weight: 600; margin-bottom: .35rem; }
 .beliefs dd { margin: 0; color: #c3d3c7; }
-.team { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem; }
+
+/* team: two columns of photo + bio cards */
+.team { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.25rem, 3vw, 2rem); align-items: start; }
+@media (max-width: 860px) { .team { grid-template-columns: 1fr; } }
+
+.member { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+@media (max-width: 520px) { .member { grid-template-columns: 1fr; } }
+
+.member-media { position: relative; }
+.member-photo { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: center top; border-radius: 6px; border: 1px solid #2c4a35; background: var(--panel-2); }
+@media (max-width: 520px) { .member-photo { max-width: 260px; } }
+
+/* Placeholder shown when a photo is missing or fails to load */
+.member-ph { display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: clamp(2.4rem, 6vw, 3.4rem); letter-spacing: .02em; color: var(--signal);
+  background: radial-gradient(circle at 30% 20%, rgba(53, 223, 54, .22), transparent 60%), linear-gradient(160deg, var(--panel-2), var(--void)); }
+
+.member-body h3 { margin: 0; font-size: 1.15rem; }
+.member-body .role { color: var(--signal); font-weight: 600; font-size: .95rem; margin: .2rem 0 .8rem; }
+.member-bio p { color: #c3d3c7; font-size: .97rem; margin: 0 0 .8em; }
+.member-bio p:last-child { margin-bottom: 0; }
+.bio-lead.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+.bio-rest { margin-top: .8em; }
+
+.more { background: none; border: 0; padding: .4rem 0; margin-top: .5rem; color: var(--signal); font: 600 .95rem var(--body); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.more:hover { color: #7dff7e; }
+
+.member-links { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; margin-top: .9rem; }
+.icon-link { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--text); text-decoration: none; }
+.icon-link:hover { border-color: var(--signal); background: var(--signal-dim); color: var(--signal); }
+
+/* account page avatar (still used there) */
 .person { display: flex; gap: 1rem; align-items: center; }
 .avatar { flex: none; width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: var(--signal-dim); border: 1px solid rgba(53, 223, 54, .4); display: grid; place-items: center; font-family: var(--display); font-weight: 600; color: var(--signal); font-size: 1.3rem; overflow: hidden; }
 .person h3 { margin: 0; font-size: 1.05rem; }
