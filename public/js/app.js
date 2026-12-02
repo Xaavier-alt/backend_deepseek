@@ -47,6 +47,9 @@
     } else if (el.dataset.fallback === 'avatar') {
       const span = document.createElement('span'); span.className = 'avatar'; span.textContent = el.dataset.initials || '?';
       el.replaceWith(span);
+    } else if (el.dataset.fallback === 'member') {
+      const span = document.createElement('span'); span.className = 'member-photo member-ph'; span.setAttribute('aria-hidden', 'true'); span.textContent = el.dataset.initials || '?';
+      el.replaceWith(span);
     } else { el.src = '/images/placeholder.svg'; }
   }, true);
   // Images that already failed before this script ran (the logo, for example).
@@ -207,15 +210,49 @@
     } catch { el.innerHTML = '<p class="muted">News could not be loaded. Refresh to try again.</p>'; }
   }
 
+  /* ---------- team ---------- */
   async function loadTeam() {
     const el = $('#teamList'); if (!el) return;
+    const LONG = 300; // bios longer than this get a "See more" toggle
+    const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
     try {
       const people = await api('/api/team');
-      el.innerHTML = people.map((p) => `
-        <div class="person">
-          ${p.image ? `<img class="avatar" src="${esc(imgSrc(p.image))}" alt="" width="76" height="76" data-fallback="avatar" data-initials="${esc(initials(p.name))}">` : `<span class="avatar">${esc(initials(p.name))}</span>`}
-          <div><h3>${esc(p.name)}</h3><p class="role">${esc(p.role)}</p><p>${esc(p.bio)}</p></div>
-        </div>`).join('');
+      el.innerHTML = people.map((p, i) => {
+        const paras = String(p.bio || '').split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+        const long = paras.join(' ').length > LONG;
+        const ini = initials(p.name);
+        const photo = p.image
+          ? `<img class="member-photo" src="${esc(imgSrc(p.image))}" alt="Photo of ${esc(p.name)}" width="400" height="500" loading="lazy" data-fallback="member" data-initials="${esc(ini)}">`
+          : `<span class="member-photo member-ph" aria-hidden="true">${esc(ini)}</span>`;
+        const linkedin = safeUrl(p.linkedin);
+        const portfolio = safeUrl(p.portfolio);
+        const links = [
+          linkedin ? `<a class="icon-link" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(p.name)} on LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>` : '',
+          portfolio ? `<a class="link-arrow" href="${esc(portfolio)}" target="_blank" rel="noopener noreferrer">Full portfolio<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>` : '',
+        ].join('');
+        const first = `<p class="bio-lead${long ? ' clamp' : ''}">${esc(paras[0] || '')}</p>`;
+        const rest = paras.slice(1).map((t) => `<p>${esc(t)}</p>`).join('');
+        return `
+        <article class="member" data-member>
+          <div class="member-media">${photo}</div>
+          <div class="member-body">
+            <h3>${esc(p.name)}</h3>
+            <p class="role">${esc(p.role)}</p>
+            <div class="member-bio" id="bio-${i}">${first}${rest ? `<div class="bio-rest" hidden>${rest}</div>` : ''}</div>
+            ${long ? `<button class="more" type="button" aria-expanded="false" aria-controls="bio-${i}">See more</button>` : ''}
+            ${links ? `<div class="member-links">${links}</div>` : ''}
+          </div>
+        </article>`;
+      }).join('');
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('.more'); if (!b) return;
+        const card = b.closest('[data-member]');
+        const open = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(open));
+        b.textContent = open ? 'See less' : 'See more';
+        $('.bio-lead', card)?.classList.toggle('clamp', !open);
+        const rest = $('.bio-rest', card); if (rest) rest.hidden = !open;
+      });
     } catch { el.innerHTML = '<p class="muted">Team details are unavailable right now.</p>'; }
   }
 
