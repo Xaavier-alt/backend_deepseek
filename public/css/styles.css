@@ -374,3 +374,32 @@ td .clip { max-width: 34ch; white-space: pre-wrap; overflow-wrap: anywhere; }
   .site-header, .site-footer, .nav-toggle, dialog { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+/* ---------- individual team profiles ---------- */
+.member { align-items: stretch; min-height: 100%; }
+.member-media { display: block; align-self: start; text-decoration: none; }
+.member-media .member-photo { height: auto; }
+.member-name-link { color: var(--text); text-decoration: none; }
+.member-name-link:hover { color: var(--signal); }
+.member-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; min-height: 6.2em; margin: .65rem 0 .9rem; color: #c3d3c7; font-size: .97rem; }
+.member-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: auto; }
+.member-card-actions .member-links { margin: 0; }
+.member-card-actions .icon-link { width: 40px; height: 40px; }
+.link-arrow { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; text-decoration: none; }
+.link-arrow:hover { text-decoration: underline; text-underline-offset: .2em; }
+.profile-page-head { padding-bottom: 1.5rem; }
+.profile-page-head .crumb { margin-bottom: 1.6rem; }
+.profile-page-head .eyebrow { color: var(--signal); font-size: .82rem; font-weight: 700; letter-spacing: .14em; margin-bottom: .8rem; }
+.profile-role { color: var(--signal); font-weight: 600; margin: .8rem 0 0; }
+.profile-layout { display: grid; grid-template-columns: minmax(240px, 360px) minmax(0, 1fr); gap: clamp(2rem, 6vw, 5rem); align-items: start; }
+.profile-aside { display: grid; gap: 1rem; }
+.profile-photo { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: center top; border: 1px solid #2c4a35; border-radius: 10px; background: var(--panel-2); }
+.profile-aside .icon-link { width: 48px; height: 48px; }
+.profile-aside .btn { justify-self: start; }
+.profile-content { min-width: 0; }
+.profile-content .section-head { margin-bottom: 1.25rem; }
+.profile-bio { max-width: 58rem; }
+.profile-bio p { color: #c3d3c7; margin: 0 0 1.2em; line-height: 1.85; }
+.profile-bio p:last-child { margin-bottom: 0; }
+.profile-back { margin-top: 2rem; }
+@media (max-width: 760px) { .profile-layout { grid-template-columns: 1fr; } .profile-aside { grid-template-columns: minmax(0, 320px); } }

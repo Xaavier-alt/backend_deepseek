@@ -5,7 +5,7 @@ const http = require('http');
 const { Router, HttpError, json, html, text, redirect, raw, parseBody, parseCookies, send, serveStatic, randomToken } = require('./http');
 const sec = require('./security');
 const oauth = require('./oauth');
-const { collect, ValidationError, resumeKind, escapeHtml } = require('./validate');
+const { collect, ValidationError, resumeKind, escapeHtml, slugify } = require('./validate');
 const { DuplicateError } = require('./store');
 const makeRenderer = require('./render');
 const makeMailer = require('./mailer');
@@ -308,6 +308,30 @@ async function createApp(cfg, store) {
   }
   for (const [from, to] of Object.entries(LEGACY)) router.get(from, async () => redirect(to, 301));
 
+  router.get('/team/:slug', async (ctx) => {
+    const person = data('team').find((x) => slugify(x.name) === ctx.params.slug);
+    if (!person) return notFound(ctx);
+    const safeExternalUrl = (value) => /^https?:\/\//i.test(String(value || '').trim()) ? String(value).trim() : '';
+    const initials = String(person.name || '?').split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
+    const image = /^\/images\/[a-zA-Z0-9_./-]+\.(?:jpe?g|png|webp|avif)$/i.test(person.image || '')
+      ? `<img class="profile-photo" src="${escapeHtml(encodeURI(person.image))}" alt="Portrait of ${escapeHtml(person.name)}" width="600" height="750" data-fallback="member" data-initials="${escapeHtml(initials)}">`
+      : `<span class="profile-photo member-ph" aria-hidden="true">${escapeHtml(initials)}</span>`;
+    const paragraphs = String(person.bio || '').split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+    const bio = paragraphs.map((part) => `<p>${escapeHtml(part)}</p>`).join('\n');
+    const linkedin = safeExternalUrl(person.linkedin);
+    const portfolio = safeExternalUrl(person.portfolio);
+    const links = [
+      linkedin ? `<a class="icon-link" href="${escapeHtml(linkedin)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(person.name)} on LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i><span class="sr-only">LinkedIn</span></a>` : '',
+      portfolio ? `<a class="btn btn-ghost" href="${escapeHtml(portfolio)}" target="_blank" rel="noopener noreferrer">Visit portfolio <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>` : '',
+    ].filter(Boolean).join('');
+    const description = (paragraphs[0] || `${person.name} is part of the Xylex Gaming team.`).slice(0, 190);
+    return pageResponse({ view: 'team-member', title: `${person.name} | Xylex Gaming`, description }, {
+      path: `/team/${slugify(person.name)}`, profileName: person.name, profileRole: person.role,
+      profilePhoto: image, profileBio: bio, profileLinks: links,
+      ogImage: person.image ? cfg.baseUrl + encodeURI(person.image) : `${cfg.baseUrl}/images/og-card.png`,
+    });
+  });
+
   router.get('/games/:slug', async (ctx) => {
     const g = data('games').find((x) => x.slug === ctx.params.slug);
     if (!g) return notFound(ctx);
@@ -325,7 +349,7 @@ async function createApp(cfg, store) {
 
   router.get('/robots.txt', async () => text(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /account\nSitemap: ${cfg.baseUrl}/sitemap.xml\n`));
   router.get('/sitemap.xml', async () => {
-    const urls = [...Object.entries(PAGES).filter(([, d]) => !d.noindex).map(([p]) => p), ...data('games').map((g) => `/games/${g.slug}`)];
+    const urls = [...Object.entries(PAGES).filter(([, d]) => !d.noindex).map(([p]) => p), ...data('games').map((g) => `/games/${g.slug}`), ...data('team').map((person) => `/team/${slugify(person.name)}`)];
     return text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${cfg.baseUrl}${u === '/' ? '' : u}</loc></url>`).join('\n')}\n</urlset>\n`, 200, 'application/xml; charset=utf-8');
   });
   router.get('/healthz', async () => json(200, { ok: true, storage: store.kind }));
