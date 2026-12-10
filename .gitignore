@@ -8,3 +8,4 @@ client_secret_*.json
 *.key
 *.log
 .DS_Store
+data/sessions.json
